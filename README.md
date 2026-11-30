@@ -1,36 +1,87 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# OmniDrive
 
-## Getting Started
+One file browser across every Google Drive account you connect. Built on Next.js 16 (App Router) and Supabase.
 
-First, run the development server:
+## What works
+
+- Connect any number of personal Google accounts (each one is a separate OAuth consent).
+- One merged root listing plus per-folder browsing, with an account badge on every file.
+- Search across all connected drives in one query.
+- Upload with automatic placement in the account that has the most free space. Files go straight from the browser to Google, so large uploads do not pass through the app server.
+- Download (including Google Docs/Sheets/Slides export) with HTTP Range support.
+- Rename, trash, copy and move files, including copying/moving between accounts.
+- Per-account storage bars and a combined total.
+
+## Architecture
+
+| Piece | Where | Notes |
+| --- | --- | --- |
+| App gate | `proxy.ts` + `lib/crypto.ts` | Passcode → HMAC-signed httpOnly cookie. |
+| Google OAuth | `app/api/google/*` | `drive` scope, `access_type=offline`, forced account chooser. |
+| Token storage | `lib/db.ts`, `lib/crypto.ts` | Refresh/access tokens encrypted with AES-256-GCM before insert. |
+| Drive calls | `lib/google.ts` | Token refresh, listing, search, mutating, export and resumable upload. |
+| UI | `components/DriveApp.tsx` | Client-driven; nothing sensitive reaches the browser. |
+
+There is deliberately no local file index. Listings and searches hit the Drive API live, which keeps results correct with zero sync lag. An index (Drive `changes.list` + a `vd_files` table) is the next step if you want instant global search at large scale.
+
+## Setup
+
+### 1. Google Cloud
+
+1. Create a project at https://console.cloud.google.com.
+2. **APIs & Services → Library → Google Drive API → Enable.**
+3. **APIs & Services → OAuth consent screen**: choose **External**, fill the app name and support email, keep it in **Testing**, and add every Google account you will connect under **Test users**.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.**
+5. Add authorized redirect URIs:
+   - `http://localhost:3000/api/google/callback`
+   - `https://<your-vercel-domain>/api/google/callback` (add later, before deploying)
+6. Copy the client ID and client secret into `.env.local`.
+
+> Testing-mode quirk: Google expires refresh tokens after **7 days** while the consent screen is in Testing. For a personal tool, publish the app (**OAuth consent screen → Publish app → In production**). You will see an "unverified app" warning on first consent — use *Advanced → Go to app*. Publishing without verification is allowed for personal use and removes the 7-day expiry; it stays capped at 100 users.
+
+### 2. Supabase
+
+Run [`supabase/001_init.sql`](supabase/001_init.sql) in your Supabase project's SQL editor. The file is idempotent.
+
+### 3. Environment
+
+`.env.local` already has generated secrets. Fill in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`:
+
+| Variable | Purpose |
+| --- | --- |
+| `APP_URL` | Origin used to build the OAuth redirect URI. |
+| `APP_PASSCODE` | The only credential needed to open the app. |
+| `APP_SECRET` | Signs the session cookie. |
+| `TOKEN_ENCRYPTION_KEY` | 32-byte hex key that encrypts Google tokens at rest. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | OAuth client. |
+| `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Server-side storage. |
+
+### 4. Run
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000, enter `APP_PASSCODE`, then **Connect Google account** once per account.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy to Vercel
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Push the repo and import it into Vercel.
+2. Set every variable from `.env.local` in **Project → Settings → Environment Variables**, with `APP_URL=https://<domain>`.
+3. Add `https://<domain>/api/google/callback` to the OAuth client's redirect URIs.
+4. Redeploy after changing env vars.
 
-## Learn More
+## Known limits
 
-To learn more about Next.js, take a look at the following resources:
+- **Vercel response ceiling:** serverless functions cap response bodies at 4.5 MB, so downloading a very large file through the app's proxy can fail on Vercel. Uploads are not affected (browser → Google directly). Options: use **Open in Google Drive** for huge files, or self-host the app on a machine/VPS.
+- **Cross-account copy/move** streams through the function, so very large transfers can hit the platform's execution time limit. Copying stays safest for files in the low GB range; for bigger ones, download and re-upload.
+- **Scope:** the app requests the full `drive` scope because you asked for full read/write. That scope is "restricted"; Google requires verification + a CASA assessment before it can be used by the general public. Personal use is fine.
+- **Folders cannot be moved across accounts yet**; files can.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Scripts
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run dev     # development
+npm run build   # production build
+npm run lint    # eslint
+```
