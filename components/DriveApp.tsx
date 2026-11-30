@@ -19,6 +19,13 @@ type FilesResponse = { items?: Item[]; errors?: string[]; error?: string }
 
 type UploadInit = { uploadUrl?: string; accountEmail?: string; error?: string }
 
+type UploadState = {
+  totalBytes: number
+  uploadedBytes: number
+  totalFiles: number
+  completedFiles: number
+}
+
 const ERROR_TEXT: Record<string, string> = {
   'google-not-configured':
     'Google OAuth is not configured. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env.local, then restart the server.',
@@ -42,7 +49,7 @@ export default function DriveApp() {
   const [debounced, setDebounced] = useState('')
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
-  const [uploading, setUploading] = useState(0)
+  const [upload, setUpload] = useState<UploadState | null>(null)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [rootTarget, setRootTarget] = useState('')
@@ -149,6 +156,12 @@ export default function DriveApp() {
     : defaultRootId
   const activeAccountId = currentAccount?.accountId ?? targetRootId
 
+  const uploadPercent = upload
+    ? upload.totalBytes > 0
+      ? Math.min(100, Math.round((upload.uploadedBytes / upload.totalBytes) * 100))
+      : Math.round((upload.completedFiles / Math.max(1, upload.totalFiles)) * 100)
+    : 0
+
   async function mutate(input: RequestInfo | URL, init?: RequestInit) {
     const res = await fetch(input, init)
     if (!res.ok) {
@@ -254,7 +267,12 @@ export default function DriveApp() {
     }
   }
 
-  const uploadOne = async (file: File, accountId: string, parentId: string) => {
+  const uploadOne = async (
+    file: File,
+    accountId: string,
+    parentId: string,
+    onProgress: (loaded: number) => void,
+  ) => {
     const initRes = await fetch('/api/upload/init', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -270,12 +288,27 @@ export default function DriveApp() {
     if (!initRes.ok || !init.uploadUrl) {
       throw new Error(init.error ?? `Could not start upload for ${file.name}`)
     }
-    const put = await fetch(init.uploadUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': file.type || 'application/octet-stream' },
-      body: file,
+    const uploadUrl = init.uploadUrl
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('PUT', uploadUrl)
+      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress(event.loaded)
+      }
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          onProgress(file.size)
+          resolve()
+        } else {
+          reject(new Error(`Upload failed for ${file.name} (${xhr.status})`))
+        }
+      }
+      xhr.onerror = () =>
+        reject(new Error(`Upload failed for ${file.name} — network or CORS error`))
+      xhr.ontimeout = () => reject(new Error(`Upload timed out for ${file.name}`))
+      xhr.send(file)
     })
-    if (!put.ok) throw new Error(`Upload failed for ${file.name} (${put.status})`)
   }
 
   const uploadFiles = async (files: FileList | null) => {
@@ -287,20 +320,32 @@ export default function DriveApp() {
     }
     const parentId = currentFolderId ?? 'root'
     const list = Array.from(files)
-    setUploading(list.length)
     setError('')
     setNotice('')
+    setUpload({
+      totalBytes: list.reduce((sum, file) => sum + file.size, 0),
+      uploadedBytes: 0,
+      totalFiles: list.length,
+      completedFiles: 0,
+    })
+    let completed = 0
     try {
       for (const file of list) {
-        await uploadOne(file, accountId, parentId)
-        setUploading((remaining) => Math.max(0, remaining - 1))
+        let lastLoaded = 0
+        await uploadOne(file, accountId, parentId, (loaded) => {
+          const delta = Math.max(0, loaded - lastLoaded)
+          lastLoaded = loaded
+          setUpload((prev) => (prev ? { ...prev, uploadedBytes: prev.uploadedBytes + delta } : prev))
+        })
+        completed += 1
+        setUpload((prev) => (prev ? { ...prev, completedFiles: completed } : prev))
       }
       setNotice(`Uploaded ${list.length} file${list.length === 1 ? '' : 's'}.`)
       await Promise.all([loadItems(), refreshAccounts()])
     } catch (err) {
       setError(describeError(err))
     } finally {
-      setUploading(0)
+      setUpload(null)
       if (fileInput.current) fileInput.current.value = ''
     }
   }
@@ -314,9 +359,15 @@ export default function DriveApp() {
     }
     const baseParent = currentFolderId ?? 'root'
     const list = Array.from(files)
-    setUploading(list.length)
     setError('')
     setNotice('')
+    setUpload({
+      totalBytes: list.reduce((sum, file) => sum + file.size, 0),
+      uploadedBytes: 0,
+      totalFiles: list.length,
+      completedFiles: 0,
+    })
+    let completed = 0
     try {
       const folders = new Map<string, string>([['', baseParent]])
       let uploaded = 0
@@ -325,7 +376,11 @@ export default function DriveApp() {
           (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name
         const parts = relative.split('/').filter(Boolean)
         const fileName = parts.pop()
-        if (!fileName) continue
+        if (!fileName) {
+          completed += 1
+          setUpload((prev) => (prev ? { ...prev, completedFiles: completed } : prev))
+          continue
+        }
 
         let parentId = baseParent
         let pathKey = ''
@@ -349,16 +404,22 @@ export default function DriveApp() {
           parentId = data.item.id
         }
 
-        await uploadOne(file, accountId, parentId)
+        let lastLoaded = 0
+        await uploadOne(file, accountId, parentId, (loaded) => {
+          const delta = Math.max(0, loaded - lastLoaded)
+          lastLoaded = loaded
+          setUpload((prev) => (prev ? { ...prev, uploadedBytes: prev.uploadedBytes + delta } : prev))
+        })
         uploaded += 1
-        setUploading((remaining) => Math.max(0, remaining - 1))
+        completed += 1
+        setUpload((prev) => (prev ? { ...prev, completedFiles: completed } : prev))
       }
       setNotice(`Uploaded ${uploaded} file${uploaded === 1 ? '' : 's'} from the folder.`)
       await Promise.all([loadItems(), refreshAccounts()])
     } catch (err) {
       setError(describeError(err))
     } finally {
-      setUploading(0)
+      setUpload(null)
       if (directoryInput.current) directoryInput.current.value = ''
     }
   }
@@ -618,7 +679,7 @@ export default function DriveApp() {
             <button
               type="button"
               onClick={() => directoryInput.current?.click()}
-              disabled={uploading > 0 || accounts.length === 0}
+              disabled={upload !== null || accounts.length === 0}
               className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40"
             >
               Upload folder
@@ -626,10 +687,10 @@ export default function DriveApp() {
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
-              disabled={uploading > 0 || accounts.length === 0}
+              disabled={upload !== null || accounts.length === 0}
               className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-40"
             >
-              {uploading > 0 ? `Uploading ${uploading}…` : 'Upload files'}
+              {upload ? 'Uploading…' : 'Upload files'}
             </button>
             <input
               ref={fileInput}
@@ -648,6 +709,24 @@ export default function DriveApp() {
             />
           </div>
         </div>
+
+        {upload && (
+          <div className="border-b border-slate-100 px-4 py-3">
+            <div className="flex items-center justify-between text-xs text-slate-500">
+              <span>
+                Uploading {upload.completedFiles} of {upload.totalFiles} file
+                {upload.totalFiles === 1 ? '' : 's'}
+              </span>
+              <span>{uploadPercent}%</span>
+            </div>
+            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-indigo-500 transition-all duration-200"
+                style={{ width: `${uploadPercent}%` }}
+              />
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <div className="p-10 text-center text-sm text-slate-400">Loading files…</div>
