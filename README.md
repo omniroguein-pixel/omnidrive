@@ -1,5 +1,8 @@
 # OmniDrive
 
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fomniroguein-pixel%2Fomnidrive&env=APP_PASSCODE,APP_SECRET,TOKEN_ENCRYPTION_KEY,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY&envDescription=See%20.env.example%20for%20setup%20details&project-name=omnidrive&repository-name=omnidrive)
+[![Production](https://img.shields.io/badge/vercel-live-black?logo=vercel)](https://omnidrive-three.vercel.app)
+
 One file browser across every Google Drive account you connect. Built on Next.js 16 (App Router) and Supabase.
 
 ## What works
@@ -67,10 +70,26 @@ Open http://localhost:3000, enter `APP_PASSCODE`, then **Connect Google account*
 
 ## Deploy to Vercel
 
-1. Push the repo and import it into Vercel.
+### Option A — Vercel Git integration (easiest)
+
+1. Import the GitHub repo in Vercel.
 2. Set every variable from `.env.local` in **Project → Settings → Environment Variables**, with `APP_URL=https://<domain>`.
 3. Add `https://<domain>/api/google/callback` to the OAuth client's redirect URIs.
-4. Redeploy after changing env vars.
+4. Pushes to `master` deploy automatically.
+
+### Option B — GitHub Actions workflow
+
+This repo includes `.github/workflows/deploy.yml`, which builds and deploys to Vercel on every push to `master`.
+
+Add these repository secrets in **GitHub → Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+| --- | --- |
+| `VERCEL_TOKEN` | Vercel account token (Vercel → Settings → Tokens) |
+| `VERCEL_ORG_ID` | `team_rtknpfJ2n8mzdqOL9PMfa9yK` |
+| `VERCEL_PROJECT_ID` | `prj_kY3VoR72PKq4IOwV9AA8gtAIq7V9` |
+
+The app runtime env vars (`GOOGLE_*`, `SUPABASE_*`, `APP_*`, `TOKEN_ENCRYPTION_KEY`) still live in **Vercel Project → Settings → Environment Variables**; the workflow pulls them during `vercel pull`.
 
 ## Known limits
 
