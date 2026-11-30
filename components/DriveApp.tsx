@@ -466,88 +466,84 @@ export default function DriveApp() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-      <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">OmniDrive</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            One window across every Google Drive you connect.
-          </p>
-          <p className="mt-1 text-xs text-slate-400">
-            {accounts.length} account{accounts.length === 1 ? '' : 's'} · {formatBytes(totals.usage)} used
-            {totals.known > 0 ? ` of ${formatBytes(totals.limit)}` : ''}
-          </p>
-        </div>
+    <main className="od-shell">
+      <header className="od-panel mb-4 overflow-hidden p-5 sm:p-6">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            {/* eslint-disable-next-line @next/next/no-img-element -- local brand asset, no remote optimization needed */}
+            <img
+              src="/logo.png"
+              alt="OmniDrive logo"
+              className="h-12 w-auto max-w-[min(260px,72vw)] object-contain sm:h-14"
+            />
+            <p className="od-kicker mt-5 mb-2">Unified Drive Control</p>
+            <p className="max-w-2xl text-sm leading-6 text-[var(--od-muted)] sm:text-base">
+              Browse, search, upload, and move files across every connected Google Drive from one screen.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <span className="od-pill">{accounts.length} account{accounts.length === 1 ? '' : 's'}</span>
+              <span className="od-pill">{formatBytes(totals.usage)} used{totals.known > 0 ? ` / ${formatBytes(totals.limit)}` : ''}</span>
+            </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={refreshQuotas}
-            disabled={accounts.length === 0 || busyId === 'quotas'}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40"
-          >
-            {busyId === 'quotas' ? 'Refreshing…' : 'Refresh storage'}
-          </button>
-          <a
-            href="/api/google/connect"
-            className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-          >
-            Add Google account
-          </a>
-          <button
-            type="button"
-            onClick={signOut}
-            className="rounded-lg px-3 py-2 text-sm text-slate-500 hover:text-slate-800"
-          >
-            Sign out
-          </button>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:w-[420px]">
+            <button
+              type="button"
+              onClick={refreshQuotas}
+              disabled={accounts.length === 0 || busyId === 'quotas'}
+              className="od-btn"
+            >
+              {busyId === 'quotas' ? 'Refreshing…' : 'Refresh storage'}
+            </button>
+            <a href="/api/google/connect" className="od-btn-primary">
+              Add account
+            </a>
+            <button type="button" onClick={signOut} className="od-btn">
+              Sign out
+            </button>
+          </div>
         </div>
       </header>
 
       {!ready && issues.length > 0 && (
-        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          <p className="font-medium">Setup needs attention</p>
-          <ul className="mt-1 list-disc space-y-1 pl-5">
-            {issues.map((issue) => (
-              <li key={issue}>{issue}</li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-amber-700">
-            Follow README.md → Setup, then restart the app.
-          </p>
+        <div className="od-notice od-notice-warn">
+          <div>
+            <p className="font-semibold">Setup needs attention</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm opacity-90">
+              {issues.map((issue) => (
+                <li key={issue}>{issue}</li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
 
       {notice && (
-        <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice('')} className="text-emerald-600">
-            Dismiss
-          </button>
+        <div className="od-notice od-notice-info" role="status">
+          <p>{notice}</p>
+          <button type="button" onClick={() => setNotice('')}>Dismiss</button>
         </div>
       )}
 
       {error && (
-        <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          <span className="break-words">{error}</span>
-          <button type="button" onClick={() => setError('')} className="text-red-500">
-            Dismiss
-          </button>
+        <div className="od-notice od-notice-error" role="alert">
+          <p className="break-words">{error}</p>
+          <button type="button" onClick={() => setError('')}>Dismiss</button>
         </div>
       )}
 
-      <section className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {accounts.map((account) => {
           const pct =
             account.quotaLimit && account.quotaUsage !== null
               ? Math.min(100, Math.round((account.quotaUsage / account.quotaLimit) * 100))
               : 0
           return (
-            <div key={account.id} className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="flex items-start justify-between gap-2">
+            <article key={account.id} className="od-panel p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-slate-800">{account.email}</p>
-                  <p className="truncate text-xs text-slate-400">
+                  <p className="truncate text-sm font-semibold text-[var(--od-text)]">{account.email}</p>
+                  <p className="truncate text-xs text-[var(--od-muted)]">
                     {account.displayName || 'Google account'}
                   </p>
                 </div>
@@ -555,188 +551,165 @@ export default function DriveApp() {
                   type="button"
                   onClick={() => disconnectAccount(account)}
                   disabled={busyId === account.id}
-                  className="shrink-0 text-xs text-slate-400 hover:text-red-600 disabled:opacity-40"
+                  className="od-btn-ghost shrink-0 text-xs"
                 >
                   Disconnect
                 </button>
               </div>
 
               {account.status === 'reauth' && (
-                <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-700">
+                <p className="mt-3 rounded-lg border border-[rgba(243,201,105,0.3)] bg-[rgba(243,201,105,0.1)] px-3 py-2 text-xs text-[#ffe7b0]">
                   Access expired. Reconnect to keep using this account.
                 </p>
               )}
 
-              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                <div className="h-full rounded-full bg-indigo-500" style={{ width: `${pct}%` }} />
+              <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[var(--od-teal)] to-[var(--od-gold)]"
+                  style={{ width: `${pct}%` }}
+                />
               </div>
-              <p className="mt-1.5 text-xs text-slate-500">
-                {formatBytes(account.quotaUsage)} of {account.quotaLimit ? formatBytes(account.quotaLimit) : 'unknown'}
-              </p>
-            </div>
+              <div className="mt-2 flex items-center justify-between gap-3 text-xs text-[var(--od-muted)]">
+                <span>{formatBytes(account.quotaUsage)} of {account.quotaLimit ? formatBytes(account.quotaLimit) : 'unknown'}</span>
+                <span className="font-mono text-[var(--od-dim)]">{account.quotaLimit ? `${pct}%` : '—'}</span>
+              </div>
+            </article>
           )
         })}
         {accounts.length > 0 && (
           <a
             href="/api/google/connect"
-            className="flex min-h-[136px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-4 text-center hover:border-indigo-300"
+            className="od-panel flex min-h-[148px] flex-col items-center justify-center border-dashed border-[rgba(65,209,199,0.35)] p-5 text-center transition hover:border-[rgba(65,209,199,0.65)] hover:bg-[rgba(65,209,199,0.04)]"
           >
-            <span className="text-sm font-medium text-slate-700">Add another Google account</span>
-            <span className="mt-1 text-xs text-slate-400">
-              Choose &quot;Use another account&quot; in Google&apos;s account picker
+            <span className="text-sm font-semibold text-[var(--od-text)]">Add another Google account</span>
+            <span className="mt-2 max-w-[18rem] text-xs leading-5 text-[var(--od-muted)]">
+              Connect more drives and manage them as one unified workspace.
             </span>
           </a>
         )}
       </section>
 
       {accounts.length === 0 && (
-        <div className="mb-6 rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <h2 className="text-lg font-medium text-slate-800">Connect your first Google Drive</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
-            Sign in with each Google account. Every drive shows up in the same file list, and new
-            uploads go to whichever account has the most free space.
+        <div className="od-panel od-empty mb-4">
+          <p className="od-kicker mb-3">Get Started</p>
+          <h2>Connect your first Google Drive</h2>
+          <p>
+            Add one or more Google accounts. Files, folders, search, and uploads will appear in a single unified workspace.
           </p>
-          <a
-            href="/api/google/connect"
-            className="mt-5 inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-          >
+          <a href="/api/google/connect" className="od-btn-primary mt-6 inline-flex px-5 py-3">
             Connect Google account
           </a>
         </div>
       )}
 
-      <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 items-center gap-1 text-sm">
-            {crumbs.length > 0 && (
-              <button
-                type="button"
-                onClick={() => goToCrumb(crumbs.length - 2)}
-                className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100"
-              >
-                Back
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => goToCrumb(-1)}
-              className={`rounded-md px-2 py-1 ${
-                crumbs.length === 0 ? 'font-medium text-slate-800' : 'text-indigo-600 hover:bg-indigo-50'
-              }`}
-            >
-              All drives
-            </button>
-            {crumbs.map((crumb, index) => (
-              <span key={crumb.id} className="flex min-w-0 items-center gap-1">
-                <span className="text-slate-300">/</span>
+      <section className="od-panel overflow-hidden">
+        <div className="border-b border-[var(--od-line)] p-4 sm:p-5">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1 text-sm">
+                {crumbs.length > 0 && (
+                  <button type="button" onClick={() => goToCrumb(crumbs.length - 2)} className="od-btn-ghost mr-1 px-2">
+                    Back
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => goToCrumb(index)}
-                  className={`max-w-[160px] truncate rounded-md px-2 py-1 ${
-                    index === crumbs.length - 1
-                      ? 'font-medium text-slate-800'
-                      : 'text-indigo-600 hover:bg-indigo-50'
-                  }`}
+                  onClick={() => goToCrumb(-1)}
+                  className={crumbs.length === 0 ? 'rounded-md px-2 py-1 font-semibold text-[var(--od-text)]' : 'rounded-md px-2 py-1 text-[var(--od-teal)] hover:bg-white/5'}
                 >
-                  {crumb.name}
+                  All drives
                 </button>
-              </span>
-            ))}
-            {searching && <span className="ml-2 text-xs text-slate-400">search results</span>}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search every drive…"
-              className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500 sm:w-56"
-            />
-            {accounts.length > 1 && crumbs.length === 0 && !searching && (
-              <select
-                value={targetRootId}
-                onChange={(event) => setRootTarget(event.target.value)}
-                title="Where new folders and uploads go"
-                className="max-w-[220px] rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-600"
-              >
-                {accounts.map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {account.email}
-                  </option>
+                {crumbs.map((crumb, index) => (
+                  <span key={crumb.id} className="flex min-w-0 items-center gap-1">
+                    <span className="text-[var(--od-dim)]">/</span>
+                    <button
+                      type="button"
+                      onClick={() => goToCrumb(index)}
+                      className={`max-w-[160px] truncate rounded-md px-2 py-1 ${
+                        index === crumbs.length - 1 ? 'font-semibold text-[var(--od-text)]' : 'text-[var(--od-teal)] hover:bg-white/5'
+                      }`}
+                    >
+                      {crumb.name}
+                    </button>
+                  </span>
                 ))}
-              </select>
-            )}
-            {accounts.length > 0 && !searching && (
-              <button
-                type="button"
-                onClick={createFolder}
-                disabled={busyId === 'new-folder'}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40"
-              >
-                New folder
+                {searching && <span className="od-pill ml-1">Search results</span>}
+              </div>
+              <p className="mt-2 text-xs text-[var(--od-muted)]">
+                {searching ? 'Searching across every connected account.' : crumbs.length > 0 ? `Viewing ${currentAccount.accountEmail}` : 'Merged view of all connected accounts.'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:flex xl:flex-wrap xl:justify-end">
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search every drive…"
+                className="od-input sm:col-span-2 xl:w-72"
+                aria-label="Search files across all drives"
+              />
+              {accounts.length > 1 && crumbs.length === 0 && !searching && (
+                <select
+                  value={targetRootId}
+                  onChange={(event) => setRootTarget(event.target.value)}
+                  title="Where new folders and uploads go"
+                  className="od-input xl:w-64"
+                  aria-label="Target account for new items"
+                >
+                  {accounts.map((account) => (
+                    <option key={account.id} value={account.id}>
+                      {account.email}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {accounts.length > 0 && !searching && (
+                <button type="button" onClick={createFolder} disabled={busyId === 'new-folder'} className="od-btn">
+                  New folder
+                </button>
+              )}
+              <button type="button" onClick={() => directoryInput.current?.click()} disabled={upload !== null || accounts.length === 0} className="od-btn">
+                Upload folder
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => directoryInput.current?.click()}
-              disabled={upload !== null || accounts.length === 0}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40"
-            >
-              Upload folder
-            </button>
-            <button
-              type="button"
-              onClick={() => fileInput.current?.click()}
-              disabled={upload !== null || accounts.length === 0}
-              className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-40"
-            >
-              {upload ? 'Uploading…' : 'Upload files'}
-            </button>
-            <input
-              ref={fileInput}
-              type="file"
-              multiple
-              className="hidden"
-              onChange={(event) => void uploadFiles(event.target.files)}
-            />
-            <input
-              ref={directoryInput}
-              type="file"
-              multiple
-              className="hidden"
-              {...directoryAttributes}
-              onChange={(event) => void uploadDirectory(event.target.files)}
-            />
+              <button type="button" onClick={() => fileInput.current?.click()} disabled={upload !== null || accounts.length === 0} className="od-btn-primary">
+                {upload ? 'Uploading…' : 'Upload files'}
+              </button>
+              <input ref={fileInput} type="file" multiple className="hidden" onChange={(event) => void uploadFiles(event.target.files)} />
+              <input ref={directoryInput} type="file" multiple className="hidden" {...directoryAttributes} onChange={(event) => void uploadDirectory(event.target.files)} />
+            </div>
           </div>
         </div>
 
         {upload && (
-          <div className="border-b border-slate-100 px-4 py-3">
-            <div className="flex items-center justify-between text-xs text-slate-500">
+          <div className="border-b border-[var(--od-line)] px-4 py-3 sm:px-5">
+            <div className="flex items-center justify-between gap-3 text-xs text-[var(--od-muted)]">
               <span>
-                Uploading {upload.completedFiles} of {upload.totalFiles} file
-                {upload.totalFiles === 1 ? '' : 's'}
+                Uploading {upload.completedFiles} of {upload.totalFiles} file{upload.totalFiles === 1 ? '' : 's'}
               </span>
-              <span>{uploadPercent}%</span>
+              <span className="font-mono text-[var(--od-teal)]">{uploadPercent}%</span>
             </div>
-            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-indigo-500 transition-all duration-200"
-                style={{ width: `${uploadPercent}%` }}
-              />
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadPercent}>
+              <div className="h-full rounded-full bg-gradient-to-r from-[var(--od-teal)] via-[#59e0b8] to-[var(--od-gold)] transition-all duration-200" style={{ width: `${uploadPercent}%` }} />
             </div>
           </div>
         )}
 
         {loading ? (
-          <div className="p-10 text-center text-sm text-slate-400">Loading files…</div>
+          <div className="od-empty">
+            <p className="od-kicker mb-2">Loading</p>
+            <p>Fetching files…</p>
+          </div>
         ) : items.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-400">
-            {searching
-              ? 'No files matched that search.'
-              : accounts.length === 0
-                ? 'Connect an account to see files here.'
-                : 'This folder is empty.'}
+          <div className="od-empty">
+            <p className="od-kicker mb-2">{searching ? 'No results' : 'Empty'}</p>
+            <h2>{searching ? 'Nothing matched that search' : accounts.length === 0 ? 'No drives connected' : 'This folder is empty'}</h2>
+            <p>
+              {searching
+                ? 'Try a different name or clear the search.'
+                : accounts.length === 0
+                  ? 'Connect a Google account to start browsing files.'
+                  : 'Upload files, upload a folder, or create a new folder here.'}
+            </p>
           </div>
         ) : (
           <FileList
@@ -749,12 +722,6 @@ export default function DriveApp() {
             onTrash={trashItem}
             onTransfer={transferItem}
           />
-        )}
-
-        {crumbs.length > 0 && !searching && (
-          <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-400">
-            Viewing {currentAccount.accountEmail}
-          </p>
         )}
       </section>
     </main>

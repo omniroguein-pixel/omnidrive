@@ -33,13 +33,30 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-1 items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">OmniDrive</h1>
-        <p className="mt-1 text-sm text-slate-500">Enter the app passcode to continue.</p>
+    <main className="relative flex min-h-screen flex-1 items-center justify-center px-4 py-10">
+      <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+        <div className="absolute -left-20 top-0 h-72 w-72 rounded-full bg-[rgba(65,209,199,0.18)] blur-3xl" />
+        <div className="absolute right-0 top-16 h-72 w-72 rounded-full bg-[rgba(255,122,102,0.16)] blur-3xl" />
+      </div>
 
-        <form onSubmit={onSubmit} className="mt-6 space-y-4">
-          <label className="block text-sm text-slate-600">
+      <div className="od-panel relative w-full max-w-md p-7 sm:p-8">
+        <div className="mb-8 flex items-center gap-4">
+          {/* eslint-disable-next-line @next/next/no-img-element -- local brand asset, no remote optimization needed */}
+          <img
+            src="/logo.png"
+            alt="OmniDrive logo"
+            className="h-14 w-auto max-w-[180px] object-contain"
+          />
+        </div>
+
+        <p className="od-kicker mb-3">Private Drive Hub</p>
+        <h1 className="text-3xl font-extrabold tracking-tight text-[var(--od-text)]">Unlock your drives</h1>
+        <p className="mt-2 text-sm leading-6 text-[var(--od-muted)]">
+          Enter the app passcode to access every connected Google Drive from one place.
+        </p>
+
+        <form onSubmit={onSubmit} className="mt-7 space-y-4">
+          <label className="block text-sm font-medium text-[var(--od-text)]">
             Passcode
             <input
               type="password"
@@ -47,26 +64,24 @@ export default function LoginPage() {
               autoFocus
               value={passcode}
               onChange={(event) => setPasscode(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+              className="od-input mt-2"
+              autoComplete="current-password"
             />
           </label>
 
           {error && (
-            <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>
+            <p className="od-notice od-notice-error" role="alert">
+              <span>{error}</span>
+            </p>
           )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-lg bg-indigo-600 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
-            {submitting ? 'Checking…' : 'Unlock'}
+          <button type="submit" disabled={submitting} className="od-btn-primary w-full py-3.5">
+            {submitting ? 'Checking…' : 'Unlock OmniDrive'}
           </button>
         </form>
 
-        <p className="mt-4 text-xs text-slate-400">
-          The passcode lives in <code className="rounded bg-slate-100 px-1">APP_PASSCODE</code> in
-          .env.local.
+        <p className="mt-5 text-xs leading-5 text-[var(--od-dim)]">
+          The passcode is set by <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.7rem] text-[var(--od-muted)]">APP_PASSCODE</code> in your environment.
         </p>
       </div>
     </main>
