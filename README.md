@@ -7,9 +7,10 @@ One file browser across every Google Drive account you connect. Built on Next.js
 - Connect any number of personal Google accounts (each one is a separate OAuth consent).
 - One merged root listing plus per-folder browsing, with an account badge on every file.
 - Search across all connected drives in one query.
-- Upload with automatic placement in the account that has the most free space. Files go straight from the browser to Google, so large uploads do not pass through the app server.
+- Upload files or whole folders (nested structure is recreated) to the current folder or to an account root, automatically placed in the account with the most free space — or the account you pick in the root view.
+- Create folders at any level, including the merged root, where a selector chooses which account receives new items.
 - Download (including Google Docs/Sheets/Slides export) with HTTP Range support.
-- Rename, trash, copy and move files, including copying/moving between accounts.
+- Rename, move to trash (files and folders), copy and move files, including copying/moving between accounts.
 - Per-account storage bars and a combined total.
 
 ## Architecture

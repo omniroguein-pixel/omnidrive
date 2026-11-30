@@ -123,9 +123,10 @@ export default function FileList({
                   type="button"
                   onClick={() => onTrash(item)}
                   disabled={busy}
+                  title="Move to trash"
                   className="rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
                 >
-                  Trash
+                  Delete
                 </button>
               </div>
             </div>

@@ -25,6 +25,8 @@ const ERROR_TEXT: Record<string, string> = {
   'oauth-state-mismatch': 'That sign-in attempt expired. Start the connection again.',
 }
 
+const directoryAttributes: Record<string, string> = { webkitdirectory: '', directory: '' }
+
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -43,7 +45,9 @@ export default function DriveApp() {
   const [uploading, setUploading] = useState(0)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [rootTarget, setRootTarget] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
+  const directoryInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(query.trim()), 300)
@@ -127,6 +131,24 @@ export default function DriveApp() {
     return { limit, usage, known }
   }, [accounts])
 
+  const defaultRootId = useMemo(() => {
+    let best: PublicAccount | null = null
+    let bestFree = -1
+    for (const account of accounts) {
+      const free = account.quotaLimit ? account.quotaLimit - (account.quotaUsage ?? 0) : 0
+      if (!best || free > bestFree) {
+        best = account
+        bestFree = free
+      }
+    }
+    return best?.id ?? ''
+  }, [accounts])
+
+  const targetRootId = accounts.some((account) => account.id === rootTarget)
+    ? rootTarget
+    : defaultRootId
+  const activeAccountId = currentAccount?.accountId ?? targetRootId
+
   async function mutate(input: RequestInfo | URL, init?: RequestInit) {
     const res = await fetch(input, init)
     if (!res.ok) {
@@ -149,7 +171,9 @@ export default function DriveApp() {
   }
 
   const createFolder = async () => {
-    if (!currentAccount || !currentFolderId) return
+    const accountId = activeAccountId
+    if (!accountId) return
+    const parentId = currentFolderId ?? 'root'
     const name = window.prompt('New folder name')
     if (!name?.trim()) return
     setBusyId('new-folder')
@@ -158,8 +182,8 @@ export default function DriveApp() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          accountId: currentAccount.accountId,
-          parentId: currentFolderId,
+          accountId,
+          parentId,
           name: name.trim(),
         }),
       })
@@ -230,35 +254,45 @@ export default function DriveApp() {
     }
   }
 
+  const uploadOne = async (file: File, accountId: string, parentId: string) => {
+    const initRes = await fetch('/api/upload/init', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        size: file.size,
+        accountId,
+        parentId,
+      }),
+    })
+    const init = (await initRes.json()) as UploadInit
+    if (!initRes.ok || !init.uploadUrl) {
+      throw new Error(init.error ?? `Could not start upload for ${file.name}`)
+    }
+    const put = await fetch(init.uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': file.type || 'application/octet-stream' },
+      body: file,
+    })
+    if (!put.ok) throw new Error(`Upload failed for ${file.name} (${put.status})`)
+  }
+
   const uploadFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return
+    const accountId = activeAccountId
+    if (!accountId) {
+      setError('Connect an account first.')
+      return
+    }
+    const parentId = currentFolderId ?? 'root'
     const list = Array.from(files)
     setUploading(list.length)
     setError('')
     setNotice('')
     try {
       for (const file of list) {
-        const initRes = await fetch('/api/upload/init', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: file.name,
-            mimeType: file.type || 'application/octet-stream',
-            size: file.size,
-            accountId: currentAccount?.accountId,
-            parentId: currentFolderId,
-          }),
-        })
-        const init = (await initRes.json()) as UploadInit
-        if (!initRes.ok || !init.uploadUrl) {
-          throw new Error(init.error ?? `Could not start upload for ${file.name}`)
-        }
-        const put = await fetch(init.uploadUrl, {
-          method: 'PUT',
-          headers: { 'Content-Type': file.type || 'application/octet-stream' },
-          body: file,
-        })
-        if (!put.ok) throw new Error(`Upload failed for ${file.name} (${put.status})`)
+        await uploadOne(file, accountId, parentId)
         setUploading((remaining) => Math.max(0, remaining - 1))
       }
       setNotice(`Uploaded ${list.length} file${list.length === 1 ? '' : 's'}.`)
@@ -268,6 +302,64 @@ export default function DriveApp() {
     } finally {
       setUploading(0)
       if (fileInput.current) fileInput.current.value = ''
+    }
+  }
+
+  const uploadDirectory = async (files: FileList | null) => {
+    if (!files || files.length === 0) return
+    const accountId = activeAccountId
+    if (!accountId) {
+      setError('Connect an account first.')
+      return
+    }
+    const baseParent = currentFolderId ?? 'root'
+    const list = Array.from(files)
+    setUploading(list.length)
+    setError('')
+    setNotice('')
+    try {
+      const folders = new Map<string, string>([['', baseParent]])
+      let uploaded = 0
+      for (const file of list) {
+        const relative =
+          (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name
+        const parts = relative.split('/').filter(Boolean)
+        const fileName = parts.pop()
+        if (!fileName) continue
+
+        let parentId = baseParent
+        let pathKey = ''
+        for (const segment of parts) {
+          pathKey = pathKey ? `${pathKey}/${segment}` : segment
+          const cached = folders.get(pathKey)
+          if (cached) {
+            parentId = cached
+            continue
+          }
+          const res = await fetch('/api/files/folder', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ accountId, parentId, name: segment }),
+          })
+          const data = (await res.json()) as { item?: { id: string }; error?: string }
+          if (!res.ok || !data.item) {
+            throw new Error(data.error ?? `Could not create folder "${segment}"`)
+          }
+          folders.set(pathKey, data.item.id)
+          parentId = data.item.id
+        }
+
+        await uploadOne(file, accountId, parentId)
+        uploaded += 1
+        setUploading((remaining) => Math.max(0, remaining - 1))
+      }
+      setNotice(`Uploaded ${uploaded} file${uploaded === 1 ? '' : 's'} from the folder.`)
+      await Promise.all([loadItems(), refreshAccounts()])
+    } catch (err) {
+      setError(describeError(err))
+    } finally {
+      setUploading(0)
+      if (directoryInput.current) directoryInput.current.value = ''
     }
   }
 
@@ -339,7 +431,7 @@ export default function DriveApp() {
             href="/api/google/connect"
             className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700"
           >
-            Connect Google account
+            Add Google account
           </a>
           <button
             type="button"
@@ -488,7 +580,21 @@ export default function DriveApp() {
               placeholder="Search every drive…"
               className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500 sm:w-56"
             />
-            {crumbs.length > 0 && (
+            {accounts.length > 1 && crumbs.length === 0 && !searching && (
+              <select
+                value={targetRootId}
+                onChange={(event) => setRootTarget(event.target.value)}
+                title="Where new folders and uploads go"
+                className="max-w-[220px] rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-600"
+              >
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.email}
+                  </option>
+                ))}
+              </select>
+            )}
+            {accounts.length > 0 && !searching && (
               <button
                 type="button"
                 onClick={createFolder}
@@ -500,11 +606,19 @@ export default function DriveApp() {
             )}
             <button
               type="button"
+              onClick={() => directoryInput.current?.click()}
+              disabled={uploading > 0 || accounts.length === 0}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+            >
+              Upload folder
+            </button>
+            <button
+              type="button"
               onClick={() => fileInput.current?.click()}
               disabled={uploading > 0 || accounts.length === 0}
               className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-40"
             >
-              {uploading > 0 ? `Uploading ${uploading}…` : 'Upload'}
+              {uploading > 0 ? `Uploading ${uploading}…` : 'Upload files'}
             </button>
             <input
               ref={fileInput}
@@ -512,6 +626,14 @@ export default function DriveApp() {
               multiple
               className="hidden"
               onChange={(event) => void uploadFiles(event.target.files)}
+            />
+            <input
+              ref={directoryInput}
+              type="file"
+              multiple
+              className="hidden"
+              {...directoryAttributes}
+              onChange={(event) => void uploadDirectory(event.target.files)}
             />
           </div>
         </div>
