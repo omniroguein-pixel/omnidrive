@@ -36,6 +36,7 @@ export async function POST(request: Request) {
       mimeType: body.mimeType,
       parentId: body.parentId || 'root',
       size: body.size,
+      origin: request.headers.get('origin') ?? undefined,
     })
 
     return NextResponse.json({ uploadUrl, accountId: account.id, accountEmail: account.email })

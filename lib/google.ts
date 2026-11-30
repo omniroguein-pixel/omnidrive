@@ -290,7 +290,7 @@ export async function downloadResponse(
 
 export async function startResumableUpload(
   account: AccountRow,
-  meta: { name: string; mimeType?: string; parentId?: string; size?: number },
+  meta: { name: string; mimeType?: string; parentId?: string; size?: number; origin?: string },
 ): Promise<string> {
   const token = await accessTokenFor(account)
   const headers: Record<string, string> = {
@@ -299,6 +299,7 @@ export async function startResumableUpload(
     'X-Upload-Content-Type': meta.mimeType || 'application/octet-stream',
   }
   if (meta.size && meta.size > 0) headers['X-Upload-Content-Length'] = String(meta.size)
+  if (meta.origin) headers.Origin = meta.origin
 
   const res = await fetch(`${UPLOAD}/files?uploadType=resumable&supportsAllDrives=true&fields=${FILE_FIELDS}`, {
     method: 'POST',

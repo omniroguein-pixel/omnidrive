@@ -515,6 +515,17 @@ export default function DriveApp() {
             </div>
           )
         })}
+        {accounts.length > 0 && (
+          <a
+            href="/api/google/connect"
+            className="flex min-h-[136px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-4 text-center hover:border-indigo-300"
+          >
+            <span className="text-sm font-medium text-slate-700">Add another Google account</span>
+            <span className="mt-1 text-xs text-slate-400">
+              Choose &quot;Use another account&quot; in Google&apos;s account picker
+            </span>
+          </a>
+        )}
       </section>
 
       {accounts.length === 0 && (
