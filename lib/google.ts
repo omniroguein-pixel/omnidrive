@@ -19,13 +19,14 @@ export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive'
 export const FOLDER_MIME = 'application/vnd.google-apps.folder'
 
 const FILE_FIELDS =
-  'id,name,mimeType,size,modifiedTime,thumbnailLink,iconLink,webViewLink,parents,shortcutDetails'
+  'id,name,mimeType,size,createdTime,modifiedTime,thumbnailLink,iconLink,webViewLink,parents,shortcutDetails'
 
 export type DriveFile = {
   id: string
   name: string
   mimeType: string
   size?: string
+  createdTime?: string
   modifiedTime?: string
   thumbnailLink?: string
   iconLink?: string

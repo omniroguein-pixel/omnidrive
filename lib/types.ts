@@ -18,6 +18,7 @@ export type Item = {
   isFolder: boolean
   isGoogleNative: boolean
   size: number | null
+  createdTime: string | null
   modifiedTime: string | null
   thumbnailLink: string | null
   webViewLink: string | null

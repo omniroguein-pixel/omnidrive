@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import type { Item, PublicAccount } from '@/lib/types'
-import { fileBadge, formatBytes, formatDate } from '@/lib/format-ui'
+import { fileBadge, formatBytes, formatDateTime } from '@/lib/format-ui'
 
 type Props = {
   items: Item[]
@@ -61,7 +61,7 @@ export default function FileList({
               <Thumb item={item} />
 
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   {item.isFolder ? (
                     <button
                       type="button"
@@ -75,6 +75,12 @@ export default function FileList({
                       {item.name}
                     </a>
                   )}
+                  <span
+                    className="shrink-0 text-[11px] text-slate-400"
+                    title={`Added ${formatDateTime(item.createdTime ?? item.modifiedTime)}`}
+                  >
+                    {formatDateTime(item.createdTime ?? item.modifiedTime)}
+                  </span>
                   {showAccount && (
                     <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">
                       {item.accountEmail}
@@ -82,7 +88,7 @@ export default function FileList({
                   )}
                 </div>
                 <p className="mt-0.5 text-xs text-slate-400">
-                  {fileBadge(item)} · {formatBytes(item.size)} · {formatDate(item.modifiedTime)}
+                  {fileBadge(item)} · {formatBytes(item.size)}
                 </p>
               </div>
 

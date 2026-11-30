@@ -13,6 +13,7 @@ export function toItem(file: DriveFile, account: { id: string; email: string }):
     isFolder: isFolder(file),
     isGoogleNative: isGoogleNative(file),
     size: file.size ? Number(file.size) : null,
+    createdTime: file.createdTime ?? null,
     modifiedTime: file.modifiedTime ?? null,
     thumbnailLink: file.thumbnailLink ?? null,
     webViewLink: file.webViewLink ?? null,
