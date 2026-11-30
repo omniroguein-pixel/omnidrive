@@ -11,6 +11,8 @@ export function hasEnv(...names: string[]): boolean {
 export function appOrigin(request: Request): string {
   const configured = process.env.APP_URL
   if (configured) return configured.replace(/\/+$/, '')
+  const productionUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  if (productionUrl) return `https://${productionUrl}`
   return new URL(request.url).origin
 }
 
