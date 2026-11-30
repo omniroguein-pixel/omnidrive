@@ -26,6 +26,16 @@ create index if not exists vd_accounts_status_idx on public.vd_accounts (status)
 -- No policies on purpose: only the service_role key (server-side) can touch this.
 alter table public.vd_accounts enable row level security;
 
+-- New Supabase projects do not grant table privileges to service_role by
+-- default, so grant it explicitly (RLS is bypassed for service_role).
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.vd_accounts to service_role;
+
+alter default privileges in schema public
+  grant select, insert, update, delete on tables to service_role;
+alter default privileges in schema public
+  grant usage, select on sequences to service_role;
+
 commit;
 
 select
