@@ -1,5 +1,5 @@
-const CACHE = 'omnidrive-shell-v1'
-const PRECACHE = ['/', '/login', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png']
+const CACHE = 'omnidrive-shell-v2'
+const PRECACHE = ['/', '/login', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
