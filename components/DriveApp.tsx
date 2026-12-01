@@ -470,12 +470,16 @@ export default function DriveApp() {
       <header className="od-panel mb-4 overflow-hidden p-5 sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            {/* eslint-disable-next-line @next/next/no-img-element -- local brand asset, no remote optimization needed */}
-            <img
-              src="/logo.png"
-              alt="OmniDrive logo"
-              className="h-12 w-auto max-w-[min(260px,72vw)] object-contain sm:h-14"
-            />
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element -- local brand asset, no remote optimization needed */}
+              <img
+                src="/logo.png"
+                alt=""
+                aria-hidden="true"
+                className="h-12 w-auto max-w-[min(220px,60vw)] object-contain sm:h-14"
+              />
+              <span className="text-2xl font-extrabold tracking-tight text-[var(--od-text)] sm:text-3xl">OmniDrive</span>
+            </div>
             <p className="od-kicker mt-5 mb-2">Unified Drive Control</p>
             <p className="max-w-2xl text-sm leading-6 text-[var(--od-muted)] sm:text-base">
               Browse, search, upload, and move files across every connected Google Drive from one screen.

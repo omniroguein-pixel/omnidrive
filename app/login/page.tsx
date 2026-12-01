@@ -40,13 +40,15 @@ export default function LoginPage() {
       </div>
 
       <div className="od-panel relative w-full max-w-md p-7 sm:p-8">
-        <div className="mb-8 flex items-center gap-4">
+        <div className="mb-8 flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- local brand asset, no remote optimization needed */}
           <img
             src="/logo.png"
-            alt="OmniDrive logo"
-            className="h-14 w-auto max-w-[180px] object-contain"
+            alt=""
+            aria-hidden="true"
+            className="h-14 w-auto max-w-[160px] object-contain"
           />
+          <span className="text-2xl font-extrabold tracking-tight text-[var(--od-text)]">OmniDrive</span>
         </div>
 
         <p className="od-kicker mb-3">Private Drive Hub</p>
